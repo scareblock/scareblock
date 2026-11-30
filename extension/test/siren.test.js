@@ -139,6 +139,12 @@ ok('여유 — 최근 계산 시간 p90, 0.3~1.0초로 자른다 · 결과 도�
   assert.strictEqual(sm.margin, SB.SIREN_LATE_MARGIN_MAX_S, '천장 1.0');
   // 천장에서도 다시 맞춘 직후 패치(밀림 ≤ 1.455초)는 늦지 않다 — 또 건너뛰기 반복이 없다
   assert.strictEqual(sm._late(10, 10 + 0.975 + 0.48), false);
+  // 지연을 줄이면 천장도 같이 내려간다 (#70 재리뷰 2 🟢)
+  const sm2 = new SB.SirenSampler({ currentTime: 0, paused: false }, { addTriggers() {} }, () => null, { ...cfg, DELAY_SEC: 2.2 });
+  for (let i = 0; i < 64; i++) sm2.lag.push(5);
+  sm2._updateMargin();
+  assert.ok(Math.abs(sm2.margin - (2.2 - 0.975 - 0.48 - 0.1)) < 1e-9, `${sm2.margin}`);
+  assert.strictEqual(sm2._late(10, 10 + 0.975 + 0.48), false, '지연 2.2초에서도 맞추자마자 또 건너뛰지 않는다');
   sm.margin = 0.7;
   assert.strictEqual(sm._late(10, 12.2), false);
   assert.strictEqual(sm._late(10, 12.4), true, '시작은 제때여도 결과가 늦을 패치');

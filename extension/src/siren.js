@@ -24,7 +24,8 @@ window.SB = window.SB || {};
 
 SB.SIREN_IDX = [390, 317, 318, 319];   // eval/siren.py CLASSES와 같다 — 391(공습경보)은 넣지 않는다
 SB.SIREN_LATE_MARGIN_S = 0.3;          // 여유의 바닥 — 결과가 화면에 닿기 이만큼 전에 못 올 패치는 건너뛴다
-SB.SIREN_LATE_MARGIN_MAX_S = 1.0;      // 여유의 천장 — 다시 맞춘 직후 밀림(≤ 창 + 간격 = 1.455초)과 더해도 3초 지연 안에 들게
+SB.SIREN_LATE_MARGIN_MAX_S = 1.0;      // 여유의 천장 — 다시 맞춘 직후 밀림(≤ 창 + 간격 = 1.455초)과 더해도 지연 안에 들게.
+                                       // 지연(DELAY_SEC)을 줄이면 `_marginCap()`이 더 낮춘다(#70 재리뷰 2 🟢)
 
 /** @returns {{hit: boolean, p: number}} */
 SB.sirenDecide = (scores, theta = SB.config.SIREN_THETA) => {
@@ -65,7 +66,12 @@ SB.SirenSampler = class {
   _updateMargin() {
     const p90 = this.lag.percentile(90);
     if (p90 == null) return;
-    this.margin = Math.min(SB.SIREN_LATE_MARGIN_MAX_S, Math.max(SB.SIREN_LATE_MARGIN_S, p90));
+    this.margin = Math.min(this._marginCap(), Math.max(SB.SIREN_LATE_MARGIN_S, p90));
+  }
+
+  /** 천장 = min(1.0, 지연 − 창 − 간격 − 0.1) — 「다시 맞춘 직후 밀림 + 여유 < 지연」이 늘 서게. 지연 3초면 1.0 */
+  _marginCap() {
+    return Math.min(SB.SIREN_LATE_MARGIN_MAX_S, this.cfg.DELAY_SEC - this.win - this.hop - 0.1);
   }
 
   /** 지금 이 패치를 물으면 결과가 화면에 닿기 전에 못 오는가 */
